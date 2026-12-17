@@ -131,3 +131,17 @@ main[data-view=session] > .btn.ghost{display:flex;margin:10px auto 0}
 #toast.show{opacity:1;transform:none}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* زر الإيقاف بالضغط المطوّل */
+#pp{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pp .fill{position:absolute;inset-block:0;inset-inline-start:0;width:0;background:rgb(255 255 255/.3)}
+#pp.holding .fill{width:100%;transition:width var(--hold,5s) linear}
+#pp .lbl{position:relative}
+.hold-hint{text-align:center;color:var(--mute);font-size:13.5px;margin:10px 0 0}
+
+/* تنبيهات الحفظ */
+.warn{background:light-dark(#fdeeda,#2c2013);color:light-dark(#6b3a0c,#f2c98f);padding:12px 14px;border-radius:12px;margin:0 0 8px;font-size:15px}
+.warn.soft{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.link{background:none;border:0;color:var(--turq);font-weight:600;padding:4px;min-height:32px;text-decoration:underline}
+.pick .m i{font-style:normal;color:light-dark(#9a5b12,#f2c98f)}
+.bk{width:100%;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,monospace;margin:8px 0}
