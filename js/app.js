@@ -23,6 +23,7 @@ export function go(name, params = {}) {
 }
 
 store.load();
+store.requestPersist();
 document.documentElement.dataset.digits = store.settings().digits;
 
 document.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => go(b.dataset.nav)));
