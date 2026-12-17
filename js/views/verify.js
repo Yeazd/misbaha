@@ -59,6 +59,7 @@ export default function verify(root, { id, pace: p0 }, go) {
     store.updateDhikr(id, { pace: Math.round(pace * 1000) / 1000, calibrated: true });
     store.get().lastDhikr = id;
     store.save();
+    store.requestPersist();
     toast(`حُفظت سرعتك: ${sec(pace)} ثانية للذكر`);
     go('home');
   };

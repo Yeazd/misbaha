@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import * as ctl from '../controller.js';
 import { num, clock, duration, esc } from '../format.js';
 import { beadRing, lightBeads, BEADS, toast } from '../ui.js';
-import { LockScreen } from '../device.js';
+import { LockScreen, vibrate } from '../device.js';
 import { openCorrect } from './correct.js';
 
 export default function session(root, _p, go) {
@@ -21,9 +21,10 @@ export default function session(root, _p, go) {
     </div>
     <p id="status" class="status" aria-live="polite"></p>
     <div class="controls">
-      <button class="btn primary huge" id="pp"></button>
+      <button class="btn primary huge" id="pp"><span class="fill" aria-hidden="true"></span><span class="lbl"></span></button>
       <button class="btn huge stop" id="stop">إنهاء</button>
     </div>
+    <p class="hold-hint">اضغط مطوّلاً لإيقاف قصير، ثم ارفع إصبعك لتكمل. اضغط مرتين للإيقاف الكامل.</p>
     <button class="btn ghost" id="fix">تصحيح العدد</button>
     <ul id="caps" class="caps"></ul>`;
 
@@ -32,6 +33,7 @@ export default function session(root, _p, go) {
   const $of = root.querySelector('#of');
   const $st = root.querySelector('#status');
   const $pp = root.querySelector('#pp');
+  const $lbl = $pp.querySelector('.lbl');
 
   function caps() {
     const set = store.settings();
@@ -52,14 +54,70 @@ export default function session(root, _p, go) {
     ring.classList.toggle('done', !!s.targetHit);
     const paused = s.status !== 'running';
     root.dataset.state = paused ? 'paused' : 'running';
-    $pp.textContent = paused ? 'متابعة' : 'إيقاف مؤقت';
-    let line = `${paused ? 'متوقف' : 'جارٍ'} · ${clock(t.activeMs)}`;
+    $lbl.textContent = hold.on ? 'ارفع إصبعك للمتابعة' : paused ? 'متابعة' : 'إيقاف مؤقت';
+    let line = `${hold.on ? 'إيقاف قصير' : paused ? 'متوقف' : 'جارٍ'} · ${clock(t.activeMs)}`;
     if (s.targetHit) line += ' · بلغت الهدف';
     else if (t.msToTarget != null) line += ` · باقٍ نحو ${duration(t.msToTarget)}`;
     $st.textContent = line;
   }
 
-  $pp.onclick = () => { ctl.togglePause(); if (!ctl.lockActive()) ctl.attachDevices().then(caps); update(); };
+  // زر الإيقاف: الضغط المطوّل يوقف العداد ما دام الإصبع على الزر، ويمتلئ شريط داخله.
+  // إن رُفع الإصبع قبل امتلائه يكمل العداد، وإن امتلأ صار الإيقاف كاملاً.
+  // الضغط مرتين متتاليتين يوقف إيقافاً كاملاً مباشرة. وإن كان متوقفاً فضغطة واحدة تكمل.
+  const hold = { on: false, start: 0, timer: null, lastTap: 0, hintTimer: null };
+  const DOUBLE_MS = 400;
+  const TAP_MS = 300;
+
+  function endHold(resume) {
+    clearTimeout(hold.timer);
+    hold.on = false;
+    $pp.classList.remove('holding');
+    if (resume) ctl.resume();
+    update();
+  }
+
+  $pp.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { $pp.setPointerCapture(e.pointerId); } catch { /* غير مدعوم */ }
+    if (!ctl.lockActive()) ctl.attachDevices().then(caps);
+    const now = performance.now();
+    const s = ctl.current();
+    if (!s) return;
+    if (s.status !== 'running') { ctl.resume(); update(); return; }
+    if (now - hold.lastTap < DOUBLE_MS) { // ضغطتان: إيقاف كامل
+      clearTimeout(hold.hintTimer);
+      hold.lastTap = 0;
+      ctl.pause(); vibrate(40); update();
+      return;
+    }
+    ctl.pause();
+    hold.on = true;
+    hold.start = now;
+    const ms = store.settings().holdSeconds * 1000;
+    $pp.style.setProperty('--hold', `${ms}ms`);
+    void $pp.offsetWidth; // ليبدأ الشريط من الصفر
+    $pp.classList.add('holding');
+    hold.timer = setTimeout(() => { endHold(false); vibrate([30, 60, 30]); toast('إيقاف كامل. اضغط «متابعة» حين تعود'); }, ms);
+    update();
+  });
+
+  const release = () => {
+    if (!hold.on) return;
+    const held = performance.now() - hold.start;
+    endHold(true);
+    if (held < TAP_MS) { // ضغطة قصيرة: ننتظر الثانية، وإلا نذكّر بطريقة الاستعمال
+      hold.lastTap = performance.now();
+      clearTimeout(hold.hintTimer);
+      hold.hintTimer = setTimeout(() => toast('اضغط مطوّلاً لإيقاف قصير، أو مرتين للإيقاف الكامل'), DOUBLE_MS + 50);
+    }
+  };
+  $pp.addEventListener('pointerup', release);
+  $pp.addEventListener('pointercancel', release);
+  $pp.addEventListener('lostpointercapture', release);
+  $pp.addEventListener('contextmenu', (e) => e.preventDefault());
+  $pp.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); ctl.togglePause(); update(); }
+  });
   root.querySelector('#stop').onclick = () => { ctl.finish(); go('finish'); };
   root.querySelector('#fix').onclick = () => openCorrect(update);
 
@@ -74,5 +132,5 @@ export default function session(root, _p, go) {
   document.addEventListener('visibilitychange', vis);
   update(); caps();
 
-  return () => { clearInterval(iv); off(); document.removeEventListener('visibilitychange', vis); };
+  return () => { clearTimeout(hold.timer); clearTimeout(hold.hintTimer); clearInterval(iv); off(); document.removeEventListener('visibilitychange', vis); };
 }

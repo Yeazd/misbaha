@@ -4,6 +4,14 @@ import * as ctl from '../controller.js';
 import { TARGETS, PACE_MIN, PACE_MAX } from '../adhkar.js';
 import { num, sec, perMinute, esc } from '../format.js';
 import { dialog, confirmBox } from '../ui.js';
+import { isIOS, standalone, inAppBrowser } from '../env.js';
+
+// تنبيه حين تكون المعايرة عرضة للضياع
+function storageWarning(set) {
+  if (inAppBrowser) return `<p class="warn"><b>أنت تفتح المسبحة داخل تطبيق آخر.</b> قد تضيع معايرتك وسجلك عند إغلاقه. افتح الرابط في ${isIOS ? 'Safari' : 'Chrome'} ثم ثبّتها على الشاشة الرئيسية.</p>`;
+  if (standalone || set.hideInstallHint) return '';
+  return `<p class="warn soft"><b>ثبّت المسبحة على الشاشة الرئيسية</b> لتبقى معايرتك محفوظة. ${isIOS ? 'في الآيفون يحفظ Safari والتطبيق المثبّت بياناتهما منفصلة، فعاير سرعتك من داخل التطبيق المثبّت، أو انقلها بالنسخة الاحتياطية من الإعدادات.' : 'من قائمة المتصفح اختر «تثبيت التطبيق».'} <button class="link" id="hideHint">إخفاء</button></p>`;
+}
 
 export default function home(root, _p, go) {
   const st = store.get();
@@ -19,13 +27,14 @@ export default function home(root, _p, go) {
         <h1>مسبحة الوقت</h1>
         <p class="lead">اذكر وأنت منشغل بعملك، والتطبيق يقدّر العدد من سرعتك أنت.</p>
       </section>
+      ${storageWarning(store.settings())}
       <h2>الذكر</h2>
       <div class="list" role="radiogroup" aria-label="الذكر">
         ${st.adhkar.map((x) => `
           <div class="item ${x.id === sel ? 'sel' : ''}">
             <button class="pick" role="radio" aria-checked="${x.id === sel}" data-id="${esc(x.id)}">
               <span class="t">${esc(x.text)}</span>
-              <span class="m">${sec(x.pace)} ث · ${num(perMinute(x.pace))} في الدقيقة${x.calibrated ? ' · <b>معايَر</b>' : ''}${today[x.id] ? ` · اليوم ${num(today[x.id])}` : ''}</span>
+              <span class="m">${sec(x.pace)} ث · ${num(perMinute(x.pace))} في الدقيقة${x.calibrated ? ' · <b>معايَرة لك</b>' : ' · <i>افتراضية</i>'}${today[x.id] ? ` · اليوم ${num(today[x.id])}` : ''}</span>
             </button>
             <button class="edit" data-edit="${esc(x.id)}" aria-label="تعديل ${esc(x.text)}">تعديل</button>
           </div>`).join('')}
@@ -51,6 +60,7 @@ export default function home(root, _p, go) {
     };
     root.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => editDhikr(b.dataset.edit));
     root.querySelector('#add').onclick = () => editDhikr(null);
+    root.querySelector('#hideHint')?.addEventListener('click', () => { store.setSetting('hideInstallHint', true); render(); });
     root.querySelector('#cal').onclick = () => go('calibrate', { id: sel });
     root.querySelector('#start').onclick = async () => {
       if (!sel) return;

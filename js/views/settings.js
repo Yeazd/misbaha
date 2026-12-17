@@ -1,7 +1,8 @@
 // الإعدادات، وطريقة التثبيت، والسجل.
 import * as store from '../store.js';
 import { num, duration, esc } from '../format.js';
-import { confirmBox, toast } from '../ui.js';
+import { confirmBox, toast, dialog } from '../ui.js';
+import { isIOS, standalone } from '../env.js';
 import { LockScreen, Shake, KeepAwake } from '../device.js';
 
 const OPTIONS = [
@@ -12,8 +13,35 @@ const OPTIONS = [
   ['keepAwake', 'إبقاء الشاشة مضاءة أثناء الذكر', 'يستهلك البطارية.', () => KeepAwake.supported],
 ];
 
-const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+function exportBackup() {
+  const text = store.exportData();
+  dialog(`<h3>نسخة بياناتك</h3>
+    <p class="hint">احفظ هذا النص في الملاحظات أو أرسله لنفسك، ثم الصقه في «استعادة من نسخة».</p>
+    <textarea id="bk" class="bk" readonly rows="6"></textarea>
+    <div class="row"><button class="btn primary" id="cp">نسخ</button><button class="btn" data-close>إغلاق</button></div>`, (el) => {
+    const ta = el.querySelector('#bk');
+    ta.value = text;
+    el.querySelector('#cp').onclick = async () => {
+      try { await navigator.clipboard.writeText(text); toast('نُسخت البيانات'); }
+      catch { ta.focus(); ta.select(); toast('حدّد النص وانسخه يدوياً'); }
+    };
+  });
+}
+
+function importBackup(done) {
+  dialog(`<h3>استعادة من نسخة</h3>
+    <p class="hint">الصق نص النسخة هنا. ستحل معايراتها وسجلها محل الموجود الآن.</p>
+    <textarea id="bk" class="bk" rows="6" dir="ltr"></textarea>
+    <div class="row"><button class="btn primary" id="ok">استعادة</button><button class="btn" data-close>إلغاء</button></div>`, (el, close) => {
+    el.querySelector('#ok').onclick = () => {
+      try {
+        const n = store.importData(el.querySelector('#bk').value.trim());
+        close(); toast(`استُعيدت البيانات (${num(n)} ذكر)`); done();
+      } catch { toast('هذا النص ليس نسخة صالحة'); }
+    };
+  });
+}
 
 export default function settings(root, _p, go) {
   function render() {
@@ -30,7 +58,13 @@ export default function settings(root, _p, go) {
           </label>`).join('')}
         <label class="opt"><span><b>الأرقام</b></span>
           <select id="digits"><option value="latn">123</option><option value="arab">١٢٣</option></select></label>
+        <label class="opt"><span><b>مدة الضغط المطوّل للإيقاف</b><small>إن رفعت إصبعك قبلها يكمل العداد، وإن أكملتها صار الإيقاف كاملاً.</small></span>
+          <select id="hold">${[3, 5, 7, 10].map((n) => `<option value="${n}">${num(n)} ث</option>`).join('')}</select></label>
       </div>
+
+      <h2>نسخة احتياطية</h2>
+      <p>انسخ معايرتك وسجلك لتنقلها إلى جهاز آخر أو إلى التطبيق المثبّت، أو لتحفظها عندك.</p>
+      <div class="row"><button class="btn" id="exp">نسخ بياناتي</button><button class="btn" id="imp">استعادة من نسخة</button></div>
 
       ${standalone ? '' : `<h2>التثبيت على الشاشة الرئيسية</h2>
       <p>${isIOS ? 'في Safari اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'} بعدها يعمل التطبيق دون إنترنت.</p>`}
@@ -48,6 +82,11 @@ export default function settings(root, _p, go) {
     const dg = root.querySelector('#digits');
     dg.value = set.digits;
     dg.onchange = () => { store.setSetting('digits', dg.value); document.documentElement.dataset.digits = dg.value; render(); };
+    const hold = root.querySelector('#hold');
+    hold.value = set.holdSeconds;
+    hold.onchange = () => store.setSetting('holdSeconds', +hold.value);
+    root.querySelector('#exp').onclick = exportBackup;
+    root.querySelector('#imp').onclick = () => importBackup(render);
     root.querySelector('#reset').onclick = () => confirmBox('حذف كل الأذكار المضافة والمعايرات والسجل؟', 'حذف الكل', () => { store.resetAll(); toast('حُذفت البيانات'); go('home'); }, true);
   }
   render();
