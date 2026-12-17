@@ -1,9 +1,9 @@
 // عامل الخدمة: يحفظ التطبيق كاملاً على الجهاز ليعمل دون إنترنت.
 // عند أي تعديل في الملفات ارفع رقم الإصدار ليتحدث التطبيق عند المستخدمين.
-const VERSION = 'misbaha-v1';
+const VERSION = 'misbaha-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/adhkar.js', 'js/store.js', 'js/session.js', 'js/calibration.js',
+  'js/app.js', 'js/env.js', 'js/adhkar.js', 'js/store.js', 'js/session.js', 'js/calibration.js',
   'js/device.js', 'js/controller.js', 'js/format.js', 'js/ui.js',
   'js/views/home.js', 'js/views/calibrate.js', 'js/views/verify.js', 'js/views/session.js',
   'js/views/correct.js', 'js/views/finish.js', 'js/views/settings.js',
@@ -11,7 +11,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
