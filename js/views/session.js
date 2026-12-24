@@ -1,8 +1,10 @@
 // شاشة الجلسة: العدد التقديري الكبير، وزرّا الإيقاف المؤقت والإنهاء.
 import * as store from '../store.js';
 import * as ctl from '../controller.js';
-import { num, clock, duration, esc } from '../format.js';
-import { beadRing, lightBeads, BEADS, toast } from '../ui.js';
+import { num, clock, duration, esc, sec } from '../format.js';
+import { beadRing, lightBeads, BEADS, toast, dialog } from '../ui.js';
+import { TARGETS } from '../adhkar.js';
+import * as Cal from '../calibration.js';
 import { LockScreen, vibrate } from '../device.js';
 import { openCorrect } from './correct.js';
 
@@ -25,7 +27,11 @@ export default function session(root, _p, go) {
       <button class="btn huge stop" id="stop">إنهاء</button>
     </div>
     <p class="hold-hint">اضغط مطوّلاً لإيقاف قصير، ثم ارفع إصبعك لتكمل. اضغط مرتين للإيقاف الكامل.</p>
-    <button class="btn ghost" id="fix">تصحيح العدد</button>
+    <div class="tools">
+      <button class="btn ghost" id="tg"></button>
+      <button class="btn ghost" id="cal">عاير الآن</button>
+      <button class="btn ghost" id="fix">تصحيح العدد</button>
+    </div>
     <ul id="caps" class="caps"></ul>`;
 
   const ring = root.querySelector('.ring');
@@ -34,6 +40,7 @@ export default function session(root, _p, go) {
   const $st = root.querySelector('#status');
   const $pp = root.querySelector('#pp');
   const $lbl = $pp.querySelector('.lbl');
+  const $tg = root.querySelector('#tg');
 
   function caps() {
     const set = store.settings();
@@ -49,6 +56,7 @@ export default function session(root, _p, go) {
     const t = ctl.tick();
     const c = Math.floor(t.count);
     $n.textContent = num(c);
+    $tg.textContent = s.target ? `الهدف ${num(s.target)}` : 'بلا هدف';
     $of.textContent = s.target ? `من ${num(s.target)} تقريباً` : 'تقريباً';
     lightBeads(ring, s.target ? Math.round(BEADS * Math.min(1, t.count / s.target)) : (c % BEADS) + (c > 0 && c % BEADS === 0 ? BEADS : 0));
     ring.classList.toggle('done', !!s.targetHit);
@@ -120,6 +128,8 @@ export default function session(root, _p, go) {
   });
   root.querySelector('#stop').onclick = () => { ctl.finish(); go('finish'); };
   root.querySelector('#fix').onclick = () => openCorrect(update);
+  $tg.onclick = () => openTarget(update);
+  root.querySelector('#cal').onclick = () => openLiveCalibration(update);
 
   const off = ctl.onChange((e) => {
     if (e.type === 'target') toast('بلغت الهدف، تقبّل الله');
@@ -133,4 +143,60 @@ export default function session(root, _p, go) {
   update(); caps();
 
   return () => { clearTimeout(hold.timer); clearTimeout(hold.hintTimer); clearInterval(iv); off(); document.removeEventListener('visibilitychange', vis); };
+}
+
+// تغيير الهدف والعد مستمر
+function openTarget(done) {
+  const cur = ctl.current()?.target ?? 0;
+  const isPreset = TARGETS.includes(cur);
+  dialog(`
+    <h3>غيّر الهدف</h3>
+    <p class="hint">العد مستمر، والعدد الحالي لا يتغير.</p>
+    <div class="chips">
+      ${TARGETS.map((t) => `<button class="chip" aria-checked="${t === cur}" data-t="${t}">${t ? num(t) : 'مفتوح'}</button>`).join('')}
+    </div>
+    <label class="field">عدد آخر<input id="ct" type="number" inputmode="numeric" min="1" max="100000" value="${isPreset ? '' : cur}"></label>
+    <div class="row"><button class="btn primary" id="ok">تم</button><button class="btn" data-close>إلغاء</button></div>`, (el, close) => {
+    const apply = (t) => { ctl.setTarget(t); close(); done(); toast(t ? `الهدف الآن ${num(t)}` : 'عدد مفتوح'); };
+    el.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => apply(+b.dataset.t));
+    el.querySelector('#ok').onclick = () => {
+      const v = Math.floor(+el.querySelector('#ct').value);
+      if (v > 0) apply(v); else close();
+    };
+  });
+}
+
+// معايرة أثناء العد: يواصل الذكر ويلمس الزر مع نهاية كل ذكر، والسرعة الجديدة تُطبَّق على الجلسة كلها
+function openLiveCalibration(done) {
+  const s = ctl.current();
+  if (!s) return;
+  let c = Cal.create();
+  dialog(`
+    <h3>عاير وأنت تذكر</h3>
+    <p class="hint">العد مستمر. المس الزر مع نهاية كل ذكر، ${num(Cal.REPS + 1)} لمسات.</p>
+    <button class="btn primary huge tapper" id="tap">المس مع نهاية الذكر</button>
+    <p class="status" id="cs" aria-live="polite"></p>
+    <div class="row"><button class="btn primary" id="ok" hidden>اعتمد</button><button class="btn" id="re" hidden>أعد</button><button class="btn" data-close>إلغاء</button></div>`, (el, close) => {
+    const $tap = el.querySelector('#tap'), $cs = el.querySelector('#cs'), $ok = el.querySelector('#ok'), $re = el.querySelector('#re');
+    let avg = null;
+    const paint = () => {
+      const n = c.taps.length;
+      if (!Cal.done(c)) {
+        $cs.textContent = n ? `${num(n)} من ${num(Cal.REPS + 1)}` : '';
+        return;
+      }
+      avg = Cal.average(c);
+      const old = ctl.current().pace;
+      $tap.hidden = true; $ok.hidden = false; $re.hidden = false;
+      $cs.textContent = `سرعتك ${sec(avg)} ث للذكر (كانت ${sec(old)}). سيُعاد حساب هذه الجلسة بها.`;
+    };
+    $tap.addEventListener('pointerdown', (e) => { e.preventDefault(); Cal.tap(c, performance.now()); vibrate(15); paint(); });
+    $re.onclick = () => { c = Cal.create(); avg = null; $tap.hidden = false; $ok.hidden = true; $re.hidden = true; paint(); };
+    $ok.onclick = () => {
+      if (avg) ctl.setPace(avg);
+      close(); done();
+      toast(`صار العدد ${num(Math.floor(ctl.tick().count))} بالسرعة الجديدة`);
+    };
+    paint();
+  });
 }

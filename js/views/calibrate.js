@@ -33,7 +33,7 @@ export default function calibrate(root, { id }, go) {
         <div class="dots" aria-hidden="true">${Array.from({ length: C.REPS }, (_, i) => `<span class="${i < iv.length ? 'on' : ''}"></span>`).join('')}</div>`}
       ${iv.length ? `<ol class="intervals">${iv.map((x) => `<li>${sec(x)} ث</li>`).join('')}</ol>` : ''}`;
 
-    root.querySelector('#back').onclick = () => go('home');
+    root.querySelector('#back').onclick = () => go('dhikr', { id });
     const t = root.querySelector('#tap');
     if (t) t.addEventListener('pointerdown', (e) => { e.preventDefault(); C.tap(c, performance.now()); tapFeedback(); render(); });
     // لوحة المفاتيح أيضاً

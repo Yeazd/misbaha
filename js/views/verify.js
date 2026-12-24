@@ -61,7 +61,7 @@ export default function verify(root, { id, pace: p0 }, go) {
     store.save();
     store.requestPersist();
     toast(`حُفظت سرعتك: ${sec(pace)} ثانية للذكر`);
-    go('home');
+    go('dhikr', { id });
   };
 
   return () => clearTimeout(timer);
