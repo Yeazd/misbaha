@@ -3,6 +3,7 @@
 // عند التغليف بـ Capacitor لاحقاً يُستبدل هذا الملف بإضافات أصلية دون المساس بالباقي.
 
 const SR = 8000;                    // معدل العينات للمقاطع المولّدة
+const chimePlayer = new Audio();     // مشغّل نغمة الهدف حين تكون الشاشة مفتوحة
 const MAX_SCHEDULED_MS = 30 * 60e3; // أقصى مدة نجهّز فيها نغمة الهدف داخل المقطع
 
 // ---------- توليد الصوت (WAV 8-bit) ----------
@@ -43,23 +44,47 @@ function scheduledTrack(msToTarget) {
   return wav(s);
 }
 
+// ---------- فتح الصوت من لمسة ----------
+// الآيفون لا يسمح بتشغيل الصوت إلا من لمسة مباشرة. العد يبدأ بعد عدّ تنازلي (بلا لمسة)،
+// فنشغّل عنصر الصوت المشترك صامتاً لحظة اللمس ليُسمح له بالتشغيل لاحقاً.
+const sharedAudio = new Audio();
+sharedAudio.setAttribute('playsinline', '');
+
+export function unlockAudio() {
+  try {
+    sharedAudio.src = silentLoopUrl();
+    sharedAudio.loop = true;
+    const p = sharedAudio.play();
+    p?.then(() => { if (!sharedAudio.dataset.busy) sharedAudio.pause(); }).catch(() => {});
+    chimePlayer.src = chimeUrl();
+    chimePlayer.muted = true;
+    chimePlayer.play().then(() => { chimePlayer.pause(); chimePlayer.muted = false; chimePlayer.currentTime = 0; }).catch(() => { chimePlayer.muted = false; });
+  } catch { /* تجاهل */ }
+}
+
 // ---------- أزرار شاشة القفل (Media Session) ----------
 export class LockScreen {
   constructor({ onPlay, onPause, title }) {
-    this.audio = new Audio();
-    this.audio.setAttribute('playsinline', '');
+    this.audio = sharedAudio;
+    this.audio.dataset.busy = '1';
     this.onPlay = onPlay;
     this.onPause = onPause;
     this.title = title;
     this.trackUrl = null;
     this.chimeScheduled = false;
     this.active = false;
-    this.audio.addEventListener('ended', () => {
-      // بعد نغمة الهدف نكمل بصمت متكرر لتبقى الأزرار ظاهرة
-      if (!this.active) return;
-      this.chimeScheduled = false;
-      this.play(null);
-    });
+    // عنصر الصوت مشترك بين الجلسات، فنضع مستمع النهاية مرة واحدة ونوجهه للجلسة الحالية
+    sharedAudio.owner = this;
+    if (!sharedAudio.hasEndedListener) {
+      sharedAudio.hasEndedListener = true;
+      sharedAudio.addEventListener('ended', () => {
+        // بعد نغمة الهدف نكمل بصمت متكرر لتبقى الأزرار ظاهرة
+        const o = sharedAudio.owner;
+        if (!o?.active) return;
+        o.chimeScheduled = false;
+        o.play(null);
+      });
+    }
     if ('mediaSession' in navigator) {
       const ms = navigator.mediaSession;
       try {
@@ -114,6 +139,7 @@ export class LockScreen {
 
   stop() {
     this.active = false;
+    delete this.audio.dataset.busy;
     this.pause();
     this.audio.removeAttribute('src');
     this.audio.load();
@@ -128,6 +154,11 @@ export class LockScreen {
 }
 
 // ---------- الهز ----------
+// يطلب إذن الحركة في الآيفون، ويجب أن يُستدعى من لمسة
+export function askMotionPermission() {
+  try { DeviceMotionEvent?.requestPermission?.().catch(() => {}); } catch { /* غير مدعوم */ }
+}
+
 export class Shake {
   constructor(onShake) {
     this.onShake = onShake;
@@ -147,7 +178,7 @@ export class Shake {
         const r = await DeviceMotionEvent.requestPermission();
         if (r !== 'granted') return 'denied';
       }
-    } catch { return 'unsupported'; }
+    } catch { /* بلا لمسة قد يرفض الطلب مع أن الإذن ممنوح سابقاً، فنستمع على أي حال */ }
     if (!this.on) window.addEventListener('devicemotion', this.handler);
     this.on = true;
     return 'ok';
@@ -203,7 +234,6 @@ export class KeepAwake {
 }
 
 // ---------- التنبيه ----------
-const chimePlayer = new Audio();
 
 export function chime() {
   chimePlayer.src = chimeUrl();

@@ -73,3 +73,16 @@ export function correct(s, now, actual) {
   s.targetHit = !!s.target && actual >= s.target;
   return { pace: s.pace, observed };
 }
+
+// تغيير الهدف أثناء الجلسة. العدد لا يتأثر. إن كان الهدف الجديد دون العدد الحالي يُعدّ مبلوغاً بلا تنبيه.
+export function setTarget(s, now, target) {
+  s.target = target;
+  s.targetHit = !!target && count(s, now) >= target;
+  return s;
+}
+
+// تغيير السرعة أثناء الجلسة: يُعاد حساب كل ما مضى منذ آخر نقطة أساس بالسرعة الجديدة.
+export function setPace(s, pace) {
+  s.pace = clamp(pace, PACE_MIN, PACE_MAX);
+  return s;
+}

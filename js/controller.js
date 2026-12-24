@@ -103,6 +103,31 @@ export function correct(actual) {
   return { ...r, oldPace };
 }
 
+// تغيير الهدف أثناء العد، ويُحفظ هدفاً لهذا الذكر في المرات القادمة
+export function setTarget(target) {
+  const s = current();
+  if (!s) return;
+  S.setTarget(s, Date.now(), target);
+  store.updateDhikr(s.dhikrId, { target });
+  store.get().lastTarget = target;
+  if (lock) { lock.setMeta(statusLine(s)); if (s.status === 'running') lock.play(trackTarget(s)); }
+  persist();
+  emit({ type: 'retarget' });
+}
+
+// معايرة أثناء العد: السرعة الجديدة تُطبَّق على الجلسة كلها وتُحفظ للذكر
+export function setPace(pace) {
+  const s = current();
+  if (!s) return;
+  S.setPace(s, pace);
+  store.updateDhikr(s.dhikrId, { pace: Math.round(s.pace * 1000) / 1000, calibrated: true });
+  const now = Date.now();
+  if (s.target) s.targetHit = S.count(s, now) >= s.target && s.targetHit; // إن نزل العدد دون الهدف بعد بلوغه، ننبّه مجدداً حين يبلغه
+  if (lock && s.status === 'running') lock.play(trackTarget(s));
+  persist();
+  emit({ type: 'repace' });
+}
+
 // يُستدعى دورياً من الواجهة. يكتشف بلوغ الهدف وينبّه.
 export function tick() {
   const s = current();

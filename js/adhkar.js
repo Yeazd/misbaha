@@ -11,7 +11,7 @@ export const DEFAULT_ADHKAR = [
 ];
 
 // 0 تعني عدداً مفتوحاً بلا هدف
-export const TARGETS = [33, 100, 300, 1000, 0];
+export const TARGETS = [33, 100, 200, 300, 500, 1000, 0];
 
 export const PACE_MIN = 0.2;
 export const PACE_MAX = 15;

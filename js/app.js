@@ -2,13 +2,14 @@
 import * as store from './store.js';
 import * as ctl from './controller.js';
 import home from './views/home.js';
+import dhikr from './views/dhikr.js';
 import calibrate from './views/calibrate.js';
 import verify from './views/verify.js';
 import session from './views/session.js';
 import finish from './views/finish.js';
 import settings from './views/settings.js';
 
-const views = { home, calibrate, verify, session, finish, settings };
+const views = { home, dhikr, calibrate, verify, session, finish, settings };
 const root = document.getElementById('app');
 let cleanup = null;
 
