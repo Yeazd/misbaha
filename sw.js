@@ -1,11 +1,11 @@
 // عامل الخدمة: يحفظ التطبيق كاملاً على الجهاز ليعمل دون إنترنت.
 // عند أي تعديل في الملفات ارفع رقم الإصدار ليتحدث التطبيق عند المستخدمين.
-const VERSION = 'misbaha-v2';
+const VERSION = 'misbaha-v3';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/env.js', 'js/adhkar.js', 'js/store.js', 'js/session.js', 'js/calibration.js',
   'js/device.js', 'js/controller.js', 'js/format.js', 'js/ui.js',
-  'js/views/home.js', 'js/views/calibrate.js', 'js/views/verify.js', 'js/views/session.js',
+  'js/views/home.js', 'js/views/dhikr.js', 'js/views/calibrate.js', 'js/views/verify.js', 'js/views/session.js',
   'js/views/correct.js', 'js/views/finish.js', 'js/views/settings.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
