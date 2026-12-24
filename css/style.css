@@ -145,3 +145,14 @@ main[data-view=session] > .btn.ghost{display:flex;margin:10px auto 0}
 .link{background:none;border:0;color:var(--turq);font-weight:600;padding:4px;min-height:32px;text-decoration:underline}
 .pick .m i{font-style:normal;color:light-dark(#9a5b12,#f2c98f)}
 .bk{width:100%;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,monospace;margin:8px 0}
+
+/* v3: صفحة الذكر والعدّ التنازلي */
+.pace-line{text-align:center;color:var(--mute);font-size:14px;margin:4px 0 0}
+.countdown{--p:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:220px;height:220px;margin:20px auto;border-radius:50%;border:0;cursor:pointer;color:inherit;
+  background:radial-gradient(closest-side,var(--bg) 86%,transparent 87%),conic-gradient(var(--turq) calc(var(--p)*360deg),light-dark(#dde7e5,#1d2b2a) 0);transition:background .2s}
+.countdown .n{font-size:84px;font-weight:700;line-height:1;color:var(--turq)}
+.countdown .s{font-size:14px;color:var(--mute);max-width:150px}
+.countdown.idle .n{font-size:64px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.tools .btn{flex:1 1 30%;min-width:96px;font-size:14px}
+.tapper{width:100%;margin:12px 0;touch-action:manipulation;user-select:none}
